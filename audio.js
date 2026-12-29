@@ -25,6 +25,8 @@ const STYLES={
  hiphop:{n:'Hip hop',bpm:88,kit:'lofi',p:{kick:'x.x....x..x.....',snare:'....x.......x...',hat:'x.x.x.x.x.x.x.x.'}}
 };
 const PROGS={'I V vi IV':[0,4,5,3],'vi IV I V':[5,3,0,4],'I vi IV V':[0,5,3,4],'ii V I I':[1,4,0,0],'I IV V IV':[0,3,4,3]};
+// graves, médios e agudos em dB; compressor de 0 a 1
+const EQS={neutro:['Neutro',0,0,0,0],voz:['Voz',-4,2,3.5,.45],violao:['Violão',-3,-1.5,3,.25],baixo:['Baixo',4,-2,-3,.5],bateria:['Bateria',3,-3,3,.3],fundo:['Ficar no fundo',-3,-3,-5,.2]};
 const NOTES=['Dó','Dó#','Ré','Ré#','Mi','Fá','Fá#','Sol','Sol#','Lá','Lá#','Si'];
 function progression(name,key,bass){
  const sc=[0,2,4,5,7,9,11],out=[];
@@ -86,17 +88,19 @@ function makeGraph(ctx){
  const T=new Map();
  return{master,track(tr){
   let t=T.get(tr.id);
-  if(t&&t.fx!==tr.fx){t.gain.disconnect();t.send.disconnect();T.delete(tr.id);t=null}
+  const key=tr.fx+(tr.comp>0);if(t&&t.key!==key){t.gain.disconnect();t.send.disconnect();T.delete(tr.id);t=null}
   if(!t){
    const input=ctx.createGain(),gain=ctx.createGain(),pan=ctx.createStereoPanner?ctx.createStereoPanner():ctx.createGain(),send=ctx.createGain();
-   applyFx(ctx,tr.fx,input,gain);gain.connect(pan).connect(master);pan.connect(send).connect(rev);
-   t={input,gain,pan,send,fx:tr.fx};T.set(tr.id,t);
+   const eq=[['lowshelf',180],['peaking',1100],['highshelf',4500]].map(([ty,f])=>{const x=ctx.createBiquadFilter();x.type=ty;x.frequency.value=f;x.Q.value=.7;return x}),comp=tr.comp>0?ctx.createDynamicsCompressor():null;
+   applyFx(ctx,tr.fx,input,eq[0]);eq[0].connect(eq[1]).connect(eq[2]);if(comp){comp.knee.value=12;comp.attack.value=.006;comp.release.value=.18;eq[2].connect(comp).connect(gain)}else eq[2].connect(gain);gain.connect(pan).connect(master);pan.connect(send).connect(rev);
+   t={input,gain,pan,send,eq,comp,key};T.set(tr.id,t);
   }
   return t;
  },mix(tracks,only){
   const solo=tracks.some(t=>t.solo);
   for(const tr of tracks){const t=this.track(tr),on=only?tr.id===only:solo?tr.solo:!tr.mute;
-   t.gain.gain.setTargetAtTime(on?tr.vol:0,ctx.currentTime,.01);if(t.pan.pan)t.pan.pan.value=tr.pan||0;t.send.gain.value=(tr.rev||0)*.7}
+   t.gain.gain.setTargetAtTime(on?tr.vol:0,ctx.currentTime,.01);if(t.pan.pan)t.pan.pan.value=tr.pan||0;t.send.gain.value=(tr.rev||0)*.7;
+   ['low','mid','high'].forEach((k,i)=>t.eq[i].gain.value=tr[k]||0);if(t.comp){t.comp.threshold.value=-8-30*tr.comp;t.comp.ratio.value=1.5+5*tr.comp}}
  }};
 }
 function applyFx(ctx,fx,a,b){

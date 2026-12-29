@@ -102,3 +102,5 @@ dialog .e{display:flex;justify-content:flex-end;gap:8px;margin-top:6px}progress{
 @media(max-width:600px){.top{flex-wrap:wrap}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 @media(min-width:701px){.trans{flex-wrap:wrap;overflow:visible}}
+#p-name{width:170px}
+@media(min-width:1000px){.trk{gap:8px}.trk button{padding:0 11px}}

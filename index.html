@@ -1,12 +1,12 @@
 <!DOCTYPE html>
 <html lang="pt-BR"><head><meta charset="utf-8"><title>Estúdio de gravação</title>
-<meta name="claude:search" content="A multitrack music studio in Portuguese, similar to GarageBand or BandLab. A person records several takes of a song over each other, adds a drum step sequencer and synthesizer parts, solos or mutes tracks, and sets a maximum length per song from 2 to 15 minutes, which decides how many tracks are available, and exports an MP3. Songs appear as colourful cassette tapes grouped in folders, and tracks as coloured bars on a timeline.">
+<meta name="claude:search" content="A multitrack music studio in Portuguese, similar to GarageBand or BandLab. A person records several takes of a song over each other, adds a drum step sequencer and synthesizer parts, solos or mutes tracks, and sets a maximum length per song from 2 to 15 minutes, which decides how many tracks are available, shapes each track with an equalizer and compressor, exports MP3 or WAV, and saves backup files. Songs appear as colourful cassette tapes grouped in folders, and tracks as coloured bars on a timeline.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;700;800&display=swap">
 <link rel="stylesheet" href="styles.css"></head><body>
 <main id="lib">
  <header class="top"><h1>Estúdio</h1><span id="st1" class="st" role="status"></span><claude-share></claude-share></header>
- <div class="tools"><button id="newSong" class="pri">Nova música</button><button id="newFolder">Nova pasta</button><input id="q" type="search" placeholder="Buscar música" aria-label="Buscar música"></div>
+ <div class="tools"><button id="newSong" class="pri">Nova música</button><button id="newFolder">Nova pasta</button><button id="bkp">Fazer backup</button><button id="rst">Abrir backup</button><input id="q" type="search" placeholder="Buscar música" aria-label="Buscar música"></div>
  <nav id="folders" aria-label="Pastas"></nav>
  <section id="shelf"></section>
 </main>
@@ -14,7 +14,7 @@
  <header class="bar">
   <button id="back">Músicas</button><input id="sName" aria-label="Nome da música" maxlength="80">
   <span id="st2" class="st" role="status"></span>
-  <button id="undo" aria-label="Desfazer" title="Desfazer (Ctrl+Z)">↶</button><button id="redo" aria-label="Refazer" title="Refazer (Ctrl+Shift+Z)">↷</button><button id="exp">Baixar MP3</button>
+  <button id="undo" aria-label="Desfazer" title="Desfazer (Ctrl+Z)">↶</button><button id="redo" aria-label="Refazer" title="Refazer (Ctrl+Shift+Z)">↷</button><button id="exp">Baixar</button>
  </header>
  <div class="bar trans">
   <button id="home" aria-label="Voltar ao início" title="Voltar ao início"><i class="i-home"></i></button>
@@ -34,6 +34,7 @@
  <section id="panel"></section>
 </main>
 <input id="file" type="file" accept="audio/*" multiple hidden>
+<input id="zip" type="file" accept=".zip,application/zip" hidden>
 <dialog id="dlg"></dialog><div id="toast" role="status"></div>
-<script src="audio.js"></script><script src="store.js"></script><script src="app.js"></script>
+<script src="audio.js"></script><script src="files.js"></script><script src="store.js"></script><script src="app.js"></script>
 </body></html>
