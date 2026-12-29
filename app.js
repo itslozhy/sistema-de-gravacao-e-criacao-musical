@@ -1,5 +1,9 @@
 {
-const $=i=>document.getElementById(i),MAX=300,COL=['#ff7a66','#ffc42e','#4fbdf0','#f58ac0','#b3a5fa','#ff9f45'];
+const $=i=>document.getElementById(i),COL=['#ff7a66','#ffc42e','#4fbdf0','#f58ac0','#b3a5fa','#ff9f45'];
+// Tempo máximo por música, em minutos → faixas disponíveis. São cerca de 80 minutos somados, o que mantém o uso de memória seguro.
+const LIMITS={2:40,3:26,4:20,5:16,8:10,10:8,15:5};
+let MAX=300;
+const maxOpts=v=>opt(Object.entries(LIMITS).map(([m,n])=>[m,`${m} min · ${n} faixas`]),String(v));
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x)),clone=x=>JSON.parse(JSON.stringify(x));
@@ -29,12 +33,12 @@ function drawLib(){
  $('shelf').innerHTML=(cur?`<div class="fh"><h2>${esc(cur.name)}</h2><button data-a="fren">Renomear pasta</button><button data-a="fdel">Excluir pasta</button></div>`:'')+
  (list.length?`<div class="k7s">${list.map(s=>`<div class="k7" data-s="${esc(s.id)}"><button class="t" data-a="open">${k7(s.name,`${fmt(songLen(s))} · ${s.tracks.length} ${s.tracks.length===1?'faixa':'faixas'}`,COL[(s.color|0)%6])}</button><div class="m"><button data-a="edit">Editar</button><button data-a="dup">Duplicar</button><button data-a="del">Excluir</button></div></div>`).join('')}</div>`
  :q?'<div class="empty"><h2>Nada encontrado</h2><p>Nenhuma música tem esse nome aqui.</p></div>'
- :`<div class="empty"><div class="k7"><div class="t">${k7('Sua primeira música','Até 5 minutos',COL[1])}</div></div><h2>${cur?'Esta pasta está vazia':'Nenhuma música ainda'}</h2><p>Crie uma música em branco ou com uma base de bateria, baixo e acordes já pronta para gravar por cima.</p><button class="pri" data-a="new">Nova música</button></div>`);
+ :`<div class="empty"><div class="k7"><div class="t">${k7('Sua primeira música','Grave, toque e misture',COL[1])}</div></div><h2>${cur?'Esta pasta está vazia':'Nenhuma música ainda'}</h2><p>Crie uma música em branco ou com uma base de bateria, baixo e acordes já pronta para gravar por cima.</p><button class="pri" data-a="new">Nova música</button></div>`);
 }
 async function newSong(){
- const r=await ask('Nova música',`<label>Nome<input name="name" id="nName" maxlength="80" value="Música ${Store.all('s').length+1}" required></label><label>Pasta<select name="folder" id="nFolder">${folderOpts(folder==='*'?'':folder)}</select></label><label>Começar com<select name="style" id="nStyle"><option value="">Em branco</option>${opt(Object.entries(STYLES).map(([k,s])=>[k,'Base de '+s.n]))}</select><small>A base traz bateria, baixo e acordes. Dá para mudar tudo depois.</small></label>`,'Criar');
+ const r=await ask('Nova música',`<label>Nome<input name="name" id="nName" maxlength="80" value="Música ${Store.all('s').length+1}" required></label><label>Pasta<select name="folder" id="nFolder">${folderOpts(folder==='*'?'':folder)}</select></label><label>Tempo máximo<select name="max" id="nMax">${maxOpts(pref('max')||5)}</select><small>Quanto mais longa a música, menos faixas. Dá para mudar depois.</small></label><label>Começar com<select name="style" id="nStyle"><option value="">Em branco</option>${opt(Object.entries(STYLES).map(([k,s])=>[k,'Base de '+s.n]))}</select><small>A base traz bateria, baixo e acordes. Dá para mudar tudo depois.</small></label>`,'Criar');
  if(!r)return;
- const st=STYLES[r.style],s={id:uid(),t:'s',name:r.name.trim()||'Sem nome',folder:r.folder,bpm:st?.bpm||100,color:Store.all('s').length%6,created:Date.now(),tracks:[],audio:{}};
+ pref('max',+r.max);const st=STYLES[r.style],s={id:uid(),t:'s',max:+r.max,name:r.name.trim()||'Sem nome',folder:r.folder,bpm:st?.bpm||100,color:Store.all('s').length%6,created:Date.now(),tracks:[],audio:{}};
  if(st){
   const d=mkTrack(s,'drum'),b=mkTrack(s,'synth'),c=mkTrack(s,'synth');d.kit=st.kit;b.inst='baixo';b.name='Baixo';c.name='Acordes';c.inst='eletrico';c.rev=.25;c.vol=.7;
   d.clips.push({id:uid(),s:0,len:32,pl:4,ph:0,pat:{...st.p}});
@@ -75,18 +79,21 @@ function mkTrack(s,kind,name){
  const used=s.tracks.map(t=>t.color),t={id:uid(),kind,name:name||(kind==='audio'?`${base} ${n+1}`:n?`${base} ${n+1}`:base),color:[0,1,2,3,4,5].find(c=>!used.includes(c))??s.tracks.length%6,vol:.8,pan:0,rev:0,mute:false,solo:false,fx:'limpo',clips:[]};
  if(kind==='drum')t.kit='acustica';if(kind==='synth')t.inst='piano';s.tracks.push(t);return t;
 }
-const snapState=()=>JSON.stringify([S.tracks,S.bpm]);
+const snapState=()=>JSON.stringify([S.tracks,S.bpm,S.max]);
+const room=()=>LIMITS[S.max]-S.tracks.length;
+const full=()=>room()>0?false:(toast(`Com ${S.max} minutos, a música aceita até ${LIMITS[S.max]} faixas. Diminua o tempo máximo ou exclua uma faixa.`,7000),true);
+function setMax(){MAX=S.max*60;$('max').innerHTML=maxOpts(S.max);$('maxT').textContent='de '+fmt(MAX);if(loopR&&loopR[1]*spb()>MAX+spb()*4){loopR=null;loopOn=false}phPos=Math.min(phPos,MAX)}
 const mark=()=>{undoS.push(snapState());if(undoS.length>80)undoS.shift();redoS=[];btns()};
 const btns=()=>{$('undo').disabled=!undoS.length;$('redo').disabled=!redoS.length};
 function changed(audio=true,panel=true){save();drawTracks();if(panel)drawPanel();if(G)G.mix(S.tracks);if(audio&&P&&!R)play(pos())}
 function save(){clearTimeout(saveT);$('st2').textContent='Salvando…';saveT=setTimeout(flush,600)}
 async function flush(){clearTimeout(saveT);saveT=0;const s=S;if(!s)return;while(pendA.size)await Promise.allSettled([...pendA]);await Store.save(s)}
-function hist(from,to){if(!from.length||R)return;to.push(snapState());[S.tracks,S.bpm]=JSON.parse(from.pop());if(!tOf(sel))sel=S.tracks[0]?.id;$('bpm').value=S.bpm;btns();loadAudio();changed()}
+function hist(from,to){if(!from.length||R)return;to.push(snapState());[S.tracks,S.bpm,S.max]=JSON.parse(from.pop());setMax();drawRuler();setPh();if(!tOf(sel))sel=S.tracks[0]?.id;$('bpm').value=S.bpm;btns();loadAudio();changed()}
 $('undo').onclick=()=>hist(undoS,redoS);$('redo').onclick=()=>hist(redoS,undoS);
 
 function openSong(id){
  const it=Store.items.get(id);if(!it||it.deleted)return;
- S=clone(it);S.audio||={};undoS=[];redoS=[];selC=null;sel=S.tracks[0]?.id;phPos=0;loopOn=false;loopR=null;missing.clear();G=ctx?makeGraph(ctx):null;
+ S=clone(it);S.audio||={};if(!LIMITS[S.max])S.max=5;undoS=[];redoS=[];selC=null;sel=S.tracks[0]?.id;phPos=0;loopOn=false;loopR=null;setMax();missing.clear();G=ctx?makeGraph(ctx):null;
  $('lib').hidden=true;$('studio').hidden=false;$('sName').value=S.name;$('bpm').value=S.bpm;pref('open',id);$('tl').scrollTo(0,0);
  btns();drawRuler();drawTracks();drawPanel();setPh();loadAudio();
 }
@@ -192,10 +199,12 @@ async function capture(stream,on){
 }
 async function startRec(forceAudio){
  if(R||starting)return;ac();starting=true;
- let t=tOf(sel);const p0=P?pos():phPos;if(p0>=MAX-.5){starting=false;return toast('A música já chegou a 5 minutos.')}
+ let t=tOf(sel);const p0=P?pos():phPos;if(p0>=MAX-.5){starting=false;return toast('A gravação chegou ao tempo máximo. Aumente o tempo máximo ou volte o cursor.')}
  if(t?.kind==='synth'&&!forceAudio){
   stop();phPos=p0;R={kind:'synth',tr:t.id,p0,notes:[],on:new Map()};starting=false;recUI();play(p0,{rec:1,count:mic.count?4:0});R.at=P.at;return;
  }
+ const fits=t=>t&&isA(t)&&!t.clips.some(c=>c.s+c.dur>p0+.05);
+ if(!fits(t)&&full()){starting=false;return}
  try{
   if(!navigator.mediaDevices?.getUserMedia)throw new Error('x');
   if(saveT)flush();// a permissão pode recarregar a página
@@ -203,7 +212,7 @@ async function startRec(forceAudio){
   const stream=await navigator.mediaDevices.getUserMedia({audio:c});if(!S){stream.getTracks().forEach(t=>t.stop());starting=false;return}
   stop();phPos=p0;t=tOf(sel);
   mark();
-  if(!t||!isA(t)||t.clips.some(c=>c.s+c.dur>p0+.05)){t=mkTrack(S,'audio');sel=t.id}
+  if(!fits(t)){t=mkTrack(S,'audio');sel=t.id}
   selC=null;const r={kind:'audio',tr:t.id,p0,blocks:[],pk:[]};
   r.lat=outLat()+(stream.getAudioTracks()[0].getSettings().latency||.01)+mic.lat/1000;
   r.close=await capture(stream,(at,d)=>{if(R!==r)return;r.blocks.push([at,d]);let m=0;for(let i=0;i<d.length;i+=4)m=Math.max(m,Math.abs(d[i]));if(r.at!=null&&at-r.lat>=r.at)r.pk.push(m)});
@@ -242,7 +251,7 @@ function addAudio(t,b,s,o={}){
  pendA.add(job);job.catch(()=>toast('Não foi possível guardar este áudio. Baixe o MP3 antes de fechar.',9000)).finally(()=>pendA.delete(job));
  changed();
 }
-function recUI(){$('rec').classList.toggle('on',!!R);$('recL').textContent=R?'Parar gravação':tOf(sel)?.kind==='synth'?'Gravar teclado':'Gravar áudio';for(const i of['bpm','exp','undo','redo','home'])$(i).disabled=!!R;if(!R)btns()}
+function recUI(){$('rec').classList.toggle('on',!!R);$('recL').textContent=R?'Parar gravação':tOf(sel)?.kind==='synth'?'Gravar teclado':'Gravar áudio';for(const i of['bpm','max','exp','undo','redo','home'])$(i).disabled=!!R;if(!R)btns()}
 function drawRec(){
  const e=document.querySelector('.rc');if(!e||R.at==null)return;const w=Math.max(4,(pos()-R.p0)*pps);e.style.width=w+'px';
  if(R.pk.length===R.dn)return;R.dn=R.pk.length;drawWave(e.querySelector('canvas'),w,i=>R.pk[Math.floor(i*R.pk.length)]*2||0,'#fff');
@@ -314,8 +323,14 @@ $('zi').onclick=()=>zoom(1.5);$('zo').onclick=()=>zoom(1/1.5);
 $('met').onclick=()=>{met=!met;$('met').ariaPressed=met};
 $('snap').onclick=()=>{snap=!snap;$('snap').ariaPressed=snap};
 $('loop').onclick=()=>{if(R)return;loopOn=!loopOn;if(loopOn&&!loopR){const[t,c]=cOf(),a=c?Math.floor(cs(t,c)/spb()/4)*4:0;loopR=[a,a+(c?Math.max(4,Math.ceil(cd(t,c)/spb()/4)*4):16)]}drawRuler();if(P)play(pos())};
-$('bpm').onchange=e=>{const v=clamp(Math.round(+e.target.value)||S.bpm,40,220);e.target.value=v;if(v===S.bpm)return;const over=S.tracks.some(t=>!isA(t)&&t.clips.some(c=>(c.s+c.len)*60/v>MAX+.01));if(over){e.target.value=S.bpm;return toast('Nesse tempo a música passaria de 5 minutos. Encurte as barras antes.')}mark();S.bpm=v;drawRuler();changed();if(S.tracks.some(t=>isA(t)&&t.clips.length))toast('Os áudios gravados continuam na velocidade original.')};
+$('bpm').onchange=e=>{const v=clamp(Math.round(+e.target.value)||S.bpm,40,220);e.target.value=v;if(v===S.bpm)return;const over=S.tracks.some(t=>!isA(t)&&t.clips.some(c=>(c.s+c.len)*60/v>MAX+.01));if(over){e.target.value=S.bpm;return toast('Nesse tempo a música passaria do tempo máximo. Aumente o tempo máximo ou encurte as barras.')}mark();S.bpm=v;drawRuler();changed();if(S.tracks.some(t=>isA(t)&&t.clips.length))toast('Os áudios gravados continuam na velocidade original.')};
 async function devs(){try{return(await navigator.mediaDevices.enumerateDevices()).filter(d=>d.kind==='audioinput'&&d.deviceId)}catch{return[]}}
+$('max').onchange=e=>{
+ const m=+e.target.value,n=S.tracks.length,len=songLen(S),back=t=>{e.target.value=S.max;toast(t,7000)};
+ if(m*60<len-.01)return back(`A música já tem ${fmt(len)}. Encurte as barras antes de escolher ${m} minutos.`);
+ if(m>S.max&&n>LIMITS[m])return back(`Com ${m} minutos cabem ${LIMITS[m]} faixas, e esta música tem ${n}. Exclua ${n-LIMITS[m]} para aumentar.`);
+ mark();S.max=m;setMax();drawRuler();setPh();changed();
+};
 $('opts').onclick=async()=>{
  const d=await devs(),r=await ask('Microfone e gravação',`<label>Microfone<select name="dev" id="mDev">${opt([['','Padrão do aparelho'],...d.filter(x=>x.label).map(x=>[x.deviceId,x.label])],mic.dev)}</select></label><label class="ck"><input type="checkbox" name="count" id="mCount" ${mic.count?'checked':''}>Contar 4 batidas antes de gravar</label><label class="ck"><input type="checkbox" name="echo" id="mEcho" ${mic.echo?'checked':''}>Estou sem fones (reduzir eco)</label><label>Ajuste de atraso (ms)<input type="number" name="lat" id="mLat" min="-300" max="500" value="${+mic.lat}"><small>Se a voz gravada soa atrasada em relação à base, aumente. Se soa adiantada, diminua. Fones Bluetooth costumam pedir 100 a 250.</small></label>`);
  if(r){Object.assign(mic,{dev:r.dev,count:!!r.count,echo:!!r.echo,lat:clamp(+r.lat||0,-300,500)});pref('mic',mic)}
@@ -326,7 +341,7 @@ document.querySelector('.add').onclick=e=>{
  const k=e.target.dataset.add;if(!k||R)return;
  if(k==='rec')return startRec(true);
  if(k==='file')return $('file').click();
- mark();const t=mkTrack(S,k);sel=t.id;addClip(t);changed();
+ if(full())return;mark();const t=mkTrack(S,k);sel=t.id;addClip(t);changed();
 };
 function addClip(t){
  const s=Math.floor(phPos/spb()/4+.01)*4,max=Math.floor(MAX/spb()),len=Math.min(16,max-s);if(len<1)return;
@@ -336,8 +351,9 @@ function addClip(t){
 async function importFiles(fs){
  const song=S;ac();
  for(const f of fs)try{
-  toast('Abrindo '+f.name+'…',60000);const bytes=await f.arrayBuffer();let b=await ctx.decodeAudioData(bytes);if(S!==song)return;
-  if(b.duration>MAX){const n=MAX*b.sampleRate,x=ctx.createBuffer(b.numberOfChannels,n,b.sampleRate);for(let c=0;c<b.numberOfChannels;c++)x.copyToChannel(b.getChannelData(c).subarray(0,n),c);b=x;toast('O áudio foi cortado em 5 minutos.')}else toast('Áudio adicionado.');
+  if(full())return;
+  toast('Abrindo '+f.name+'…',60000);const bytes=await f.arrayBuffer();let b=await ctx.decodeAudioData(bytes);if(S!==song||full())return;
+  if(b.duration>MAX){const n=MAX*b.sampleRate,x=ctx.createBuffer(b.numberOfChannels,n,b.sampleRate);for(let c=0;c<b.numberOfChannels;c++)x.copyToChannel(b.getChannelData(c).subarray(0,n),c);b=x;toast(`O áudio foi cortado em ${S.max} minutos, o tempo máximo da música.`)}else toast('Áudio adicionado.');
   mark();addAudio(mkTrack(S,'audio',f.name.replace(/\.[^.]+$/,'').slice(0,40)),b,0);
  }catch{toast('Não consegui abrir “'+f.name+'”. Use MP3, WAV, OGG ou M4A.',7000)}
 }
@@ -398,7 +414,7 @@ $('panel').addEventListener('click',async e=>{
  if(a==='addc'){mark();addClip(t)}
  if(a==='clear'){mark();if(c.pat)c.pat={};else c.notes=[]}
  if(a==='delc'){mark();t.clips=t.clips.filter(x=>x!==c);selC=null}
- if(a==='dup'){const k=isA(t)?1:spb(),d=isA(t)?c.dur:c.len;if((c.s+2*d)*k>MAX+.01)return toast('A cópia passaria de 5 minutos.');mark();const n={...clone(c),id:uid(),s:c.s+d};t.clips.push(n);selC=n.id}
+ if(a==='dup'){const k=isA(t)?1:spb(),d=isA(t)?c.dur:c.len;if((c.s+2*d)*k>MAX+.01)return toast('A cópia passaria do tempo máximo da música.');mark();const n={...clone(c),id:uid(),s:c.s+d};t.clips.push(n);selC=n.id}
  if(a==='fill'){const e=Math.max(...S.tracks.flatMap(x=>x.clips.filter(y=>y!==c).map(y=>cs(x,y)+cd(x,y))),0)/spb(),nx=Math.min(...t.clips.filter(x=>x.s>c.s).map(x=>x.s),Infinity),z=Math.min(Math.ceil(e/4-.01)*4,nx,MAX/spb());if(z<=c.s+c.len)return toast('Esta barra já vai até o fim da música.');mark();c.len=z-c.s}
  if(a==='split'){const p=pos(),s=cs(t,c),d=cd(t,c);if(p<=s+.05||p>=s+d-.05)return toast('Coloque o cursor no meio da barra para cortar.');mark();const k=(p-s)/(isA(t)?1:spb()),n={...clone(c),id:uid(),s:c.s+k};if(isA(t)){n.off=c.off+k;n.dur=c.dur-k;c.dur=k}else{n.len=c.len-k;n.ph=(c.ph+k)%c.pl;c.len=k}t.clips.push(n);selC=n.id}
  changed();
@@ -476,7 +492,7 @@ async function render(only,prog){
 async function exportMp3(only){
  if(R)return;const t=only&&tOf(only);if(!(t?t.clips.length:songLen(S)))return toast('Ainda não há som para baixar.');
  if([...S.tracks].some(t=>(!only||t.id===only)&&t.clips.some(c=>c.aud&&!bufs.has(c.aud))))return toast('Alguns áudios ainda não carregaram. Tente de novo em instantes.');
- stop();const d=$('dlg');d.onclose=null;d.innerHTML='<h2>Preparando o MP3</h2><p>Juntando as faixas… Músicas longas levam cerca de um minuto.</p><progress max="1"></progress>';d.showModal();
+ stop();const d=$('dlg');d.onclose=null;d.innerHTML='<h2>Preparando o MP3</h2><p>Juntando as faixas… Conte cerca de 15 segundos por minuto de música.</p><progress max="1"></progress>';d.showModal();
  try{
   const pr=d.querySelector('progress'),b=await render(only,x=>pr.value=x);d.querySelector('p').textContent='Criando o arquivo…';const blob=await encodeMp3(b,192,x=>pr.value=x);
   const name=(S.name+(t?' - '+t.name:'')).replace(/[\\/:*?"<>|]/g,' ')+'.mp3';

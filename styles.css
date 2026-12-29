@@ -101,3 +101,4 @@ dialog .e{display:flex;justify-content:flex-end;gap:8px;margin-top:6px}progress{
 @media(max-width:700px){#panel{display:flex;flex-direction:column}#panel>*{flex:none}#panel .row{order:1}#panel .trk{order:2}}
 @media(max-width:600px){.top{flex-wrap:wrap}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+@media(min-width:701px){.trans{flex-wrap:wrap;overflow:visible}}

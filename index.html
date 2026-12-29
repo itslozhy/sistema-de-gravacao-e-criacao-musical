@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="pt-BR"><head><meta charset="utf-8"><title>Estúdio de gravação</title>
-<meta name="claude:search" content="A multitrack music studio in Portuguese, similar to GarageBand or BandLab. A person records several takes of a song over each other, adds a drum step sequencer and synthesizer parts, solos or mutes tracks, and exports an MP3 of up to 5 minutes. Songs appear as colourful cassette tapes grouped in folders, and tracks as coloured bars on a timeline.">
+<meta name="claude:search" content="A multitrack music studio in Portuguese, similar to GarageBand or BandLab. A person records several takes of a song over each other, adds a drum step sequencer and synthesizer parts, solos or mutes tracks, and sets a maximum length per song from 2 to 15 minutes, which decides how many tracks are available, and exports an MP3. Songs appear as colourful cassette tapes grouped in folders, and tracks as coloured bars on a timeline.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;700;800&display=swap">
 <link rel="stylesheet" href="styles.css"></head><body>
@@ -20,11 +20,12 @@
   <button id="home" aria-label="Voltar ao início" title="Voltar ao início"><i class="i-home"></i></button>
   <button id="play" class="big" aria-label="Tocar" title="Tocar ou parar (espaço)"><i class="i-play"></i></button>
   <button id="rec" class="big" title="Gravar (R)"><i class="i-rec"></i><span id="recL">Gravar áudio</span></button>
-  <output id="time"><b>0:00,0</b><small>de 5:00</small></output>
-  <label class="num">Tempo<input id="bpm" type="number" min="40" max="220" inputmode="numeric"></label>
+  <output id="time"><b>0:00,0</b><small id="maxT">de 5:00</small></output>
+  <label class="num" title="Velocidade da música, em batidas por minuto">BPM<input id="bpm" type="number" min="40" max="220" inputmode="numeric"></label>
+  <label class="num" title="Quanto mais tempo, menos faixas">Máximo<select id="max" aria-label="Tempo máximo da música"></select></label>
   <button id="met" aria-pressed="false" title="Clique que marca o tempo">Metrônomo</button>
-  <button id="loop" aria-pressed="false" title="Arraste na régua para escolher o trecho">Repetir trecho</button>
-  <button id="snap" aria-pressed="true" title="Encaixa as barras nas batidas">Ajustar ao tempo</button>
+  <button id="loop" aria-pressed="false" title="Arraste na régua para escolher o trecho">Repetir</button>
+  <button id="snap" aria-pressed="true" title="Encaixa as barras nas batidas">Ajustar</button>
   <button id="opts">Microfone</button>
   <span class="zoom"><button id="zo" aria-label="Diminuir zoom">−</button><button id="zi" aria-label="Aumentar zoom">+</button></span>
  </div>
